@@ -1,0 +1,62 @@
+# Ticket Analyzer — local development stack.
+#
+# Local: docker compose up --build
+# VM:    docker compose up -d   (after editing this file to pull
+#        from DockerHub instead of building — see DEPLOY.md or the
+#        /deploy-vm skill.)
+#
+# Spec (from the workshop PRD):
+#   * depends_on with a Postgres healthcheck so the backend waits for
+#     the DB to be ready on cold boot (avoids connection-refused).
+#   * Backend creates the tickets table on startup via SQLAlchemy
+#     Base.metadata.create_all(engine) — no manual migrations.
+#   * Frontend Nginx reverse-proxies /api to the backend service.
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: ticket_db
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ticket_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "5432:5432"
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/ticket_db
+      MODEL_NAME: distilbert-base-uncased-finetuned-sst-2-english
+      HF_HOME: /opt/hf-cache
+      TRANSFORMERS_OFFLINE: "1"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health').read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build: ./frontend
+    environment:
+      VITE_API_BASE_URL: /api
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata:
