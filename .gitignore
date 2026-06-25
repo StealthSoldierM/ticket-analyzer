@@ -1,0 +1,28 @@
+PUKU.local.md
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*
+.aws/
+.gh/
+
+# Python (backend)
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+backend/.venv/
+backend/hf-cache/
+
+# Node (frontend)
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Docker / build artifacts
+*.log
+.DS_Store
